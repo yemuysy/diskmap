@@ -33,6 +33,7 @@ jobs:
       - run: node --check tests/browser.cjs
       - run: cargo test --locked --release
       - run: cargo build --locked --release --features desktop --bin DiskMap
+      - run: node scripts/notices.cjs x86_64-pc-windows-msvc
       - shell: pwsh
         run: |
           $v = 'v' + (Get-Content -Raw tauri.conf.json | ConvertFrom-Json).version
@@ -41,6 +42,7 @@ jobs:
           Copy-Item -Path target/release/DiskMap.exe, README.md, README.zh-CN.md, LICENSE -Destination package/DiskMap
           if (Test-Path target/release/WebView2Loader.dll) { Copy-Item target/release/WebView2Loader.dll package/DiskMap }
           Copy-Item -Recurse docs package/DiskMap
+          Copy-Item target/THIRD-PARTY.txt package/DiskMap/DEPENDENCIES.txt
           $zip = "DiskMap-$v-windows-x64.zip"
           Compress-Archive -Path package/DiskMap -DestinationPath "release/$zip"
           $hash = (Get-FileHash "release/$zip").Hash.ToLowerInvariant()
