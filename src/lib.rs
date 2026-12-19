@@ -380,6 +380,9 @@ mod tests {
     use super::*;
     #[test]
     fn caps_return_visible_partial_results() {
+        #[cfg(target_os = "macos")]
+        let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+        #[cfg(not(target_os = "macos"))]
         let root = tempfile::tempdir().unwrap();
         for name in ["aa", "ab", "ac"] {
             std::fs::write(root.path().join(name), b"1234").unwrap()

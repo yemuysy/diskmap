@@ -6,6 +6,9 @@ use std::{
 };
 // Resolve only the fixture root because /var on macOS is a link.
 // The scanner still refuses links in paths provided by the user.
+#[cfg(not(target_os = "macos"))]
+use tempfile::tempdir;
+#[cfg(target_os = "macos")]
 fn tempdir() -> std::io::Result<tempfile::TempDir> {
     tempfile::tempdir_in(std::env::temp_dir().canonicalize()?)
 }
