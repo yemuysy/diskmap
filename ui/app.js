@@ -1,6 +1,8 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const send=(cmd,payload)=>window.__TAURI__.core.invoke(cmd,payload)
+const mac=/^Mac/.test(navigator.platform)
+const pane=mac && window.__TAURI__?.window?.getCurrentWindow?.()?.label==='settings'
 let prefs={language:'system',units:'binary'}
 const prefKey='diskmap.settings.v1'
 let saveFailed=false
@@ -39,11 +41,15 @@ function busy(){
  $('cancel').textContent=t(stopping?'stopping':'cancel')
 }
 function wordsChanged(){
+ if(mac)send('settings_language',{zh:lang()==='zh'}).catch(()=>{
+   if(!pane)$('settings').hidden=false
+ })
  document.documentElement.lang=lang()==='zh'?'zh-Hans':'en'
  for(const el of document.querySelectorAll('[data-t]'))el.textContent=t(el.dataset.t)
  $('metric').setAttribute('aria-label',t('order'))
  $('saveError').textContent=saveFailed?t('saveError'):''
  for(const id of ['language','units'])$(id).value=prefs[id]
+ if(pane){document.title=t('heading');return}
  if(stage==='working')busy()
  else if(stage==='results')render()
  else welcome(notice)
@@ -54,10 +60,36 @@ function settings(){
  $('prefs').showModal()
 }
 $('prefs').addEventListener('close',()=>{
+ if(pane){
+  send('dismiss_settings').catch(()=>{$('prefs').show();$('done').focus()})
+  return
+ }
  if(returnFocus?.isConnected&&!returnFocus.closest('[hidden]')&&!returnFocus.disabled)returnFocus.focus({preventScroll:true})
  else $(stage==='results'?'path':stage==='working'?'cancel':'start').focus()
 })
 $('settings').onclick=settings
+if(mac){
+ $('settings').hidden=true
+ window.showLocalSettings=settings
+ window.addEventListener('storage',e=>{
+  if(e.key!==prefKey||!e.newValue)return
+  try{
+   const v=JSON.parse(e.newValue)
+   if(v&&['system','zh','en'].includes(v.language)&&['binary','decimal'].includes(v.units)){
+    prefs=v;saveFailed=false;wordsChanged()
+   }
+  }catch{saveFailed=true;wordsChanged()}
+ })
+ if(pane){
+  document.body.classList.add('settings-pane')
+  document.querySelector('header').hidden=true
+  document.querySelector('main').hidden=true
+  window.addEventListener('load',()=>{
+   $('prefs').show()
+   $('language').focus()
+  },{once:true})
+ }
+}
 for(const id of ['language','units'])$(id).onchange=()=>{
  const next={...prefs,[id]:$(id).value}
  try{localStorage.setItem(prefKey,JSON.stringify(next));prefs=next;saveFailed=false}
@@ -190,7 +222,11 @@ $('prev').onclick=()=>navigate(view.current.id,Math.max(0,view.offset-100))
 $('next').onclick=()=>navigate(view.current.id,view.offset+view.rows.length)
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.repeat)return
- if((e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();settings();return}
+ if(pane){
+  if(e.key==='Escape'){e.preventDefault();$('prefs').close()}
+  return
+ }
+ if((!mac||!$('settings').hidden)&&(e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();settings();return}
  if($('prefs').open)return
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();choose()}
  if(e.key==='Escape'&&reading&&progress)$('cancel').click()

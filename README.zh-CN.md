@@ -1,6 +1,6 @@
 # DiskMap 磁盘空间分析
 
-[English](README.md) · Windows x64 · Rust + Tauri · [MIT](LICENSE)
+[English](README.md) · Windows x64 · Linux x64 · macOS (Apple silicon / Intel) · Rust + Tauri · [MIT](LICENSE)
 
 选一个文件夹，逐层查看哪些目录或文件占用最多。应用只读取文件系统元数据，结果在内存中保留。不会删除、移动文件，也不提供后台扫描或登录自启。
 
@@ -9,6 +9,10 @@
 *界面预览使用模拟数据，包含一次读取错误。*
 
 ## 使用方法
+
+- **Linux x64**　使用含 GTK 3、WebKitGTK 4.1 的图形会话。解压 tar.gz 后执行 `./DiskMap`。选择器限定为本地文件路径。
+- **macOS**　按处理器选择 arm64 或 x86_64，解压后使用 DiskMap.app。应用仅本地签名，未经 Apple 公证。使用应用菜单「设置…」或 ⌘,，⌘O 选择文件夹。系统阻止时请保留安全设置。
+- 两端都在整棵目录树按设备和文件标识去重，遇到其他设备或符号链接跳过。挂载路径仍可能包含远程内容，请只选本机目录。界面与授权流程仍待真机验证。
 
 1. 将 Windows 压缩包完整解压到可写的程序目录，保留包内文件，打开 `DiskMap.exe`。桌面版使用 Microsoft Edge WebView2。
 2. 点击**选择文件夹…** 或按 **Ctrl+O** 选择本机目录。取消选择会保留当前结果，开始新扫描后会替换上次结果。扫描时可按 **Esc** 取消。若文件系统正在处理请求，取消可能需要等这次请求返回。
@@ -25,7 +29,7 @@
 
 ## 开发与发布
 
-使用稳定版 Rust。核心可以独立编译。Windows 桌面版需要准备 Tauri 2 对应的原生构建环境。
+使用稳定版 Rust。核心可以独立编译。各端需要 Tauri 2 对应的原生构建环境。
 
 ```sh
 cargo test --locked
@@ -35,4 +39,4 @@ cargo build --locked --release --features desktop --bin DiskMap
 
 若本机已有 Playwright，可执行 `node tests/browser.cjs` 做离线界面测试。需要时用 `DISKMAP_PLAYWRIGHT` 和 `DISKMAP_BROWSER` 指定本地模块与 Chromium 可执行文件。浏览器测试使用模拟扫描结果。
 
-主分支推送和拉取请求会执行检查并生成 Windows 压缩包。推送与应用版本一致的正式标签 `vX.Y.Z` 后，两个任务都通过才会发布压缩包与 `SHA256SUMS.txt`。建议解压前核对文件摘要。
+原生 CI 在 Windows、Ubuntu 和两种 Mac 架构上分别编译、测试和打包。正式标签 `vX.Y.Z` 通过所有任务后统一发布四个压缩包与 `SHA256SUMS.txt`，解压前请核对摘要。

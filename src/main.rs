@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[cfg(target_os = "macos")]
+mod settings_menu;
 use diskmap::{Analysis, Metric, Page, Stats};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -16,9 +18,50 @@ struct Session {
 }
 type Shared = Arc<Session>;
 
+// Run GTK dialogs on the same thread as the Tauri webview. A separate GTK
+// event loop here would share initialization and compete with the main loop.
+#[cfg(target_os = "linux")]
+fn pick(window: tauri::WebviewWindow) -> Reply<Option<std::path::PathBuf>> {
+    use gtk::prelude::{FileChooserExt, NativeDialogExt};
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let owner = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let Ok(parent) = owner.gtk_window() else {
+                return;
+            };
+            let picker = gtk::FileChooserNative::new(
+                None,
+                Some(&parent),
+                gtk::FileChooserAction::SelectFolder,
+                None,
+                None,
+            );
+            picker.set_local_only(true);
+            picker.set_modal(true);
+            let result = if picker.run() == gtk::ResponseType::Accept {
+                picker.filename().map(Some).ok_or("root")
+            } else {
+                Ok(None)
+            };
+            picker.destroy();
+            let _ = tx.send(result);
+        })
+        .map_err(|_| "failed")?;
+    rx.recv().map_err(|_| "failed")?
+}
+
+#[cfg(not(target_os = "linux"))]
+fn pick(window: tauri::WebviewWindow) -> Reply<Option<std::path::PathBuf>> {
+    Ok(rfd::FileDialog::new().set_parent(&window).pick_folder())
+}
+
 /// The browser never submits a path. Each scan starts with the native picker.
 #[tauri::command]
-async fn choose(state: State<'_, Shared>) -> Reply<bool> {
+async fn choose(window: tauri::WebviewWindow, state: State<'_, Shared>) -> Reply<bool> {
+    if window.label() != "main" {
+        return Err("failed");
+    }
     let session = state.inner().clone();
     if session.busy.swap(true, Ordering::AcqRel) {
         return Err("busy");
@@ -26,7 +69,7 @@ async fn choose(state: State<'_, Shared>) -> Reply<bool> {
     session.stop.store(false, Ordering::Release);
     let job = session.clone();
     let done = tauri::async_runtime::spawn_blocking(move || {
-        let Some(path) = rfd::FileDialog::new().pick_folder() else {
+        let Some(path) = pick(window)? else {
             return Ok(false);
         };
         if job.stop.load(Ordering::Acquire) {
@@ -93,13 +136,28 @@ fn forget(state: State<'_, Shared>) -> Reply<()> {
     Ok(())
 }
 fn main() {
-    tauri::Builder::default()
-        .manage(Shared::default())
+    let builder = tauri::Builder::default().manage(Shared::default());
+    #[cfg(target_os = "macos")]
+    let builder = builder.setup(|app| {
+        settings_menu::install(app)?;
+        Ok(())
+    });
+    builder
         .invoke_handler(tauri::generate_handler![
-            choose, progress, cancel, page, forget
+            #[cfg(target_os = "macos")]
+            settings_menu::settings_language,
+            #[cfg(target_os = "macos")]
+            settings_menu::dismiss_settings,
+            choose,
+            progress,
+            cancel,
+            page,
+            forget
         ])
         .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Destroyed) {
+            #[cfg(target_os = "macos")]
+            settings_menu::cleanup(window, event);
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.state::<Shared>().stop.store(true, Ordering::Release);
             }
         })

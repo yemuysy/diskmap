@@ -1,13 +1,13 @@
 [package]
 name = "diskmap"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 description = "Read-only folder sizes and large files / 只读目录占用与大文件分析"
 
 [features]
 default = []
-desktop = ["dep:tauri", "dep:tauri-build", "dep:rfd"]
+desktop = ["dep:tauri", "dep:tauri-build", "dep:rfd", "dep:gtk"]
 
 [[bin]]
 name = "DiskMap"
@@ -17,7 +17,12 @@ required-features = ["desktop"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2.13.1", features = ["custom-protocol"], optional = true }
-rfd = { version = "0.18", default-features = false, features = ["gtk3"], optional = true }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+rfd = { version = "0.18", default-features = false, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.19", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation","Win32_Storage_FileSystem","Win32_System_WindowsProgramming"] }

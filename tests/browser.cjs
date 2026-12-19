@@ -94,5 +94,35 @@ function fake(){
   console.log(id,w,h,'PASS')
   await c.close()
  }
+ for(const [locale,label] of [['en-US','DiskMap Settings'],['zh-CN','DiskMap 设置']]){
+  const c=await browser.newContext({locale,offline:true,viewport:{width:500,height:344}})
+  await c.addInitScript(()=>{
+   window.calls=[]
+   window.__TAURI__={core:{invoke:async(cmd)=>{window.calls.push(cmd)}}}
+   Object.defineProperty(navigator,'platform',{value:'MacIntel'})
+   const label=location.hash==='#settings'?'settings':'main'
+   window.__TAURI__.window={getCurrentWindow:()=>({label})}
+  })
+  const open=async suffix=>{
+   const page=await c.newPage()
+   await page.goto(pathToFileURL(path.resolve('ui/index.html')).href+suffix)
+   return page
+  }
+  const main=await open(''),pane=await open('#settings')
+  assert.equal(await main.locator('#settings').isVisible(),false)
+  assert.equal(await pane.title(),label)
+  assert.equal(await pane.locator('main').isVisible(),false)
+  await pane.waitForFunction(()=>document.activeElement.id==='language',null,{timeout:1800})
+  assert.equal(await pane.evaluate(()=>document.activeElement.id),'language')
+  assert.ok(await pane.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await pane.locator('#language').selectOption(locale==='en-US'?'zh':'en')
+  await main.waitForFunction(lang=>document.documentElement.lang===lang,locale==='en-US'?'zh-Hans':'en',{timeout:2000})
+  await pane.keyboard.press('Escape')
+  await pane.waitForFunction(()=>window.calls.includes('dismiss_settings'),null,{timeout:2000})
+  assert.deepEqual(await pane.evaluate(()=>window.calls),['settings_language','settings_language','dismiss_settings'])
+  assert.equal(await main.evaluate(()=>window.calls.includes('choose')),false)
+  await c.close()
+  console.log('Simulated Mac settings IPC',locale,'PASS')
+ }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

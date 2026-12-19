@@ -1,6 +1,6 @@
 # DiskMap
 
-[简体中文](README.zh-CN.md) · Windows x64 · Rust + Tauri · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · Windows x64 · Linux x64 · macOS (Apple silicon / Intel) · Rust + Tauri · [MIT](LICENSE)
 
 Find the largest folders and files inside a directory you choose. DiskMap reads file-system metadata and keeps the results in memory. It never deletes or moves your files. There is no background scan or login item.
 
@@ -9,6 +9,10 @@ Find the largest folders and files inside a directory you choose. DiskMap reads 
 *Interface preview with simulated data, including a read error.*
 
 ## Use
+
+- **Linux x64** requires a graphical session with GTK 3 and WebKitGTK 4.1. Extract the tar.gz archive and run `./DiskMap`. The chooser accepts local file paths.
+- **macOS** users can choose arm64 or x86_64, extract the ZIP and open DiskMap.app. It is ad-hoc signed and has no Apple notarization. Keep system protections in place if blocked. Use the application menu or ⌘, for Settings and ⌘O to choose a folder.
+- Both Unix builds deduplicate by device and file identity and skip symlinks and different devices. Mounted paths may still point to remote storage. Select a local folder. Native desktop interactions and permissions still need device testing.
 
 1. Extract the entire Windows ZIP to a writable application folder. Keep the bundled files together and open `DiskMap.exe`. The desktop build uses Microsoft Edge WebView2.
 2. Choose a local folder with **Choose folder…** or **Ctrl+O**. Cancel the picker to keep the current results. Starting another scan replaces them. **Esc** requests cancellation once scanning begins. A running file-system operation can delay cancellation.
@@ -25,7 +29,7 @@ Find the largest folders and files inside a directory you choose. DiskMap reads 
 
 ## Development
 
-Use current stable Rust. The core builds independently. The desktop target needs the native Tauri 2 build prerequisites for Windows.
+Use current stable Rust. The core builds independently. The desktop target needs the native Tauri 2 build prerequisites for your operating system.
 
 ```sh
 cargo test --locked
@@ -35,4 +39,4 @@ cargo build --locked --release --features desktop --bin DiskMap
 
 For optional offline UI tests, make Playwright available locally and run `node tests/browser.cjs`. Set `DISKMAP_PLAYWRIGHT` to a local module path and `DISKMAP_BROWSER` to a Chromium executable if needed. The browser uses simulated scan replies.
 
-Main-branch pushes and pull requests run the checks and produce a Windows ZIP. A matching stable `vX.Y.Z` tag also publishes the ZIP and `SHA256SUMS.txt` after both jobs pass. Verify the archive before extracting it.
+Native CI builds, tests and packages Windows, Ubuntu and both Mac architectures. A matching stable `vX.Y.Z` tag publishes all four archives and `SHA256SUMS.txt` once every job passes. Verify the digest before extraction.

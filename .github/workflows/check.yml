@@ -1,7 +1,7 @@
-name: DiskMap Windows
+name: DiskMap desktop
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/desktop-platforms']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -20,6 +20,36 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets --no-deps -- -D warnings
       - run: cargo test --locked
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - run: node scripts/check.cjs
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release --features desktop --bin DiskMap
+      - run: |
+          node scripts/notices.cjs "$(rustc -vV | sed -n 's/^host: //p')"
+      - run: bash scripts/unix-package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: DiskMap-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
   package:
     runs-on: windows-2025
     timeout-minutes: 40
@@ -56,7 +86,7 @@ jobs:
           retention-days: 14
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
-    needs: [core, package]
+    needs: [core, package, unix]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -70,6 +100,16 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          gh run download "$GITHUB_RUN_ID" -n DiskMap-windows-x64
+          gh run download "$GITHUB_RUN_ID" --pattern 'DiskMap-*'
+          mkdir dist
+          (cd DiskMap-windows-x64 && sha256sum --check SHA256SUMS.txt)
+          for source in ubuntu-24.04 macos-15 macos-15-intel; do
+            (cd "DiskMap-$source" && sha256sum --check *.sha256)
+          done
+          for suffix in windows-x64.zip linux-x64.tar.gz macOS-arm64.zip macOS-x86_64.zip; do
+            cp DiskMap-*/"DiskMap-$TAG-$suffix" dist/
+          done
+          cd dist
+          sha256sum DiskMap-* > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          gh release create "$TAG" --verify-tag --title "DiskMap $TAG" --notes "选择本机文件夹，按逻辑大小或分配空间浏览子目录与大文件。只读，无后台扫描。 · Choose a local folder to explore subfolders and large files by logical size or allocation. Read-only, with no background scans." "DiskMap-$TAG-windows-x64.zip" SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --title "DiskMap $TAG" --notes "Windows x64 · Linux x64 · macOS Apple silicon & Intel. Select a folder to analyze metadata. No background scanning. The macOS build is ad-hoc signed and unnotarized. 仅扫描所选目录，无后台任务。macOS 为本地签名，未经公证。" DiskMap-* SHA256SUMS.txt

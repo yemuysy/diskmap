@@ -4,7 +4,11 @@ use std::{
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
-use tempfile::tempdir;
+// Resolve only the fixture root because /var on macOS is a link.
+// The scanner still refuses links in paths provided by the user.
+fn tempdir() -> std::io::Result<tempfile::TempDir> {
+    tempfile::tempdir_in(std::env::temp_dir().canonicalize()?)
+}
 
 fn run(p: &Path) -> diskmap::Analysis {
     scan(p, &AtomicBool::new(false), |_| {}).unwrap()

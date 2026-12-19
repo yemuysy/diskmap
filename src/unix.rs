@@ -10,7 +10,7 @@ use std::{
 pub(super) struct Dir {
     stream: fs::Dir,
     pub id: Id,
-    device: u64,
+    device: u128,
 }
 fn key(s: &Stat) -> Id {
     ((s.st_dev as Id) << 64) | s.st_ino as Id
@@ -25,7 +25,7 @@ impl Dir {
         let m = fs::fstat(&fd)?;
         Ok(Self {
             id: key(&m),
-            device: m.st_dev as _,
+            device: m.st_dev as u128,
             stream: fs::Dir::new(fd)?,
         })
     }
@@ -68,7 +68,7 @@ impl Dir {
                 FileType::RegularFile => false,
                 _ => return Ok(Some(Next::Skipped)),
             };
-            if u128::from(m.st_dev) != u128::from(self.device) {
+            if m.st_dev as u128 != self.device {
                 return Ok(Some(Next::Skipped));
             }
             let (logical, allocated) = if dir {
