@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DiskMap</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="messages.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+    <rect width="26" height="26" rx="6" fill="#10856e"/><rect x="4" y="5" rx="1.6" width="10" height="16" fill="white"/><rect x="15.5" y="5" rx="1.6" width="6.5" height="7.2" fill="#cefff1"/><rect x="15.5" y="13.8" rx="1.6" width="6.5" height="7.2" fill="#8ee7c9"/>
+  </svg>
+  <strong>DiskMap</strong>
+  <div class="spacer"></div>
+  <button id="settings" data-t="settings" aria-keyshortcuts="Control+,"></button>
+  <button id="choose" class="primary" data-t="choose" aria-keyshortcuts="Control+O"></button>
+</header>
+<main>
+  <section id="welcome" class="center">
+    <svg width="91" height="76" viewBox="0 0 91 76" aria-hidden="true">
+      <path d="M8 18Q8 10 16 10H32L42 19H74Q82 19 82 27V56Q82 64 74 64H16Q8 64 8 56Z" fill="currentColor" opacity=".13"/>
+      <path d="M8 18Q8 10 16 10H32L42 19H74Q82 19 82 27V56Q82 64 74 64H16Q8 64 8 56ZM8 28H82" fill="none" stroke="currentColor" stroke-width="3.5"/>
+      <path d="M27 52V44M43 52V37M59 52V41" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+    <h1 id="status" role="status"></h1>
+    <p id="help"></p>
+    <button id="start" class="primary" data-t="choose"></button>
+  </section>
+  <section id="working" class="center" hidden>
+    <h1 data-t="scanning"></h1><progress id="progress"></progress>
+    <p id="scanned" role="status"></p><button id="cancel" data-t="cancel"></button>
+  </section>
+  <section id="results" hidden>
+   <div class="nav">
+     <div class="segment"><button id="folders" data-t="folders"></button><button id="large" data-t="large"></button></div>
+     <div class="spacer"></div>
+     <select id="metric"><option value="logical" data-t="logical"></option><option value="allocated" data-t="allocated"></option></select>
+     <button id="forget" data-t="forget"></button>
+   </div>
+   <div class="location"><button id="up" data-t="up"></button><h1 id="path" tabindex="-1" dir="auto"></h1><strong id="sum"></strong></div>
+   <div id="issue" role="status" hidden></div>
+   <div id="scroll">
+    <table>
+     <thead><tr><th scope="col" data-t="name"></th><th scope="col" id="size" aria-sort="descending"></th><th scope="col" data-t="share"></th></tr></thead>
+     <tbody id="list"></tbody>
+    </table>
+    <p id="none" data-t="none" hidden></p>
+   </div>
+   <footer>
+    <button id="prev" data-t="prev"></button><span id="position"></span><button id="next" data-t="next"></button>
+    <div class="spacer"></div><span id="numbers"></span>
+   </footer>
+   <details><summary id="summary"></summary><p id="explain"></p></details>
+  </section>
+</main>
+<dialog id="prefs" aria-labelledby="heading">
+ <form method="dialog">
+  <h2 id="heading" data-t="heading"></h2>
+  <label><span data-t="lang"></span><select id="language" autofocus>
+   <option value="system" data-t="system"></option><option value="zh">简体中文</option><option value="en">English</option>
+  </select></label>
+  <label><span data-t="units"></span><select id="units"><option value="binary" data-t="binary"></option><option value="decimal" data-t="decimal"></option></select></label>
+  <p data-t="settingsHelp"></p><span id="saveError" role="alert"></span>
+  <div class="actions"><button id="done" class="primary" data-t="done"></button></div>
+ </form>
+</dialog>
+</body></html>

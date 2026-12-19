@@ -1,0 +1,7 @@
+/target
+/work
+/gen
+*.log
+/target-desktop
+/en-*.png
+/zh-*.png
